@@ -1,0 +1,10 @@
+.tools/
+.gradle/
+build/
+.cxx/
+local.properties
+*.jks
+*.keystore
+*.bin
+*.zip
+.idea/
