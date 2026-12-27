@@ -1,0 +1,33 @@
+name: Android ARM64
+on: [push, pull_request, workflow_dispatch]
+permissions:
+  contents: read
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 17
+      - uses: android-actions/setup-android@v3
+      - uses: gradle/actions/setup-gradle@v4
+      - run: sdkmanager "platforms;android-35" "build-tools;34.0.0" "cmake;3.22.1" "ndk;27.2.12479018"
+      - run: bash scripts/dependencies.sh
+      - run: ./gradlew :app:dependencies --configuration debugRuntimeClasspath > dependencies.txt && ! grep ' FAILED' dependencies.txt
+      - run: ./gradlew testDebugUnitTest lintDebug assembleDebug assembleDebugAndroidTest
+      - run: |
+          "$ANDROID_HOME/build-tools/34.0.0/apksigner" verify app/build/outputs/apk/debug/app-debug.apk
+          "$ANDROID_HOME/build-tools/34.0.0/aapt" dump permissions app/build/outputs/apk/debug/app-debug.apk > permissions.txt
+          ! grep android.permission.INTERNET permissions.txt
+      - uses: actions/upload-artifact@v4
+        with:
+          name: personal-voice-translate-arm64-debug
+          path: |
+            app/build/outputs/apk/debug/*.apk
+            app/build/outputs/apk/androidTest/debug/*.apk
+            app/build/reports/
+            dependencies.txt
+            permissions.txt

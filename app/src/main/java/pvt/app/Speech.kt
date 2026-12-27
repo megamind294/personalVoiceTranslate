@@ -15,6 +15,7 @@ object Speech {
     var voices by mutableStateOf(listOf<Voice>())
     val selected = mutableStateMapOf<String,String>()
     fun init(c: Context) {
+        Piper.root=Models(c).root
         if (tts != null) return
         tts = TextToSpeech(c.applicationContext) { status ->
             if (status == TextToSpeech.SUCCESS) voices = tts?.voices.orEmpty().filter {
@@ -23,11 +24,22 @@ object Speech {
             }.sortedByDescending { it.quality }
         }
     }
-    fun stop() { tts?.stop() }
+    fun stop() { Piper.stop(); tts?.stop() }
     suspend fun play(t: Turn, ended: Long? = null) = lock.withLock {
+        if ((selected[t.to]?:"Piper")=="Piper") {
+            Session.speaking=true
+            try {
+                Piper.play(t,ended)
+            } catch (_:Exception) {
+                Session.warning="Piper playback failed. Check the bundle or select an offline Android voice."
+            } finally {
+                withContext(NonCancellable){delay(450); Session.speaking=false}
+            }
+            return@withLock
+        }
         val engine=tts
         val voice=voices.firstOrNull { it.locale.language==t.to && it.name==selected[t.to] }
-            ?: voices.firstOrNull { it.locale.language==t.to }
+
         if (engine==null || voice==null || engine.setVoice(voice)!=TextToSpeech.SUCCESS ||
             engine.voice?.isNetworkConnectionRequired != false || engine.voice?.name!=voice.name) {
             Session.warning="Install an offline ${t.to.uppercase()} voice in Android settings and reopen the app."

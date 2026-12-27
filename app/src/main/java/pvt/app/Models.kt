@@ -17,7 +17,7 @@ class Models(private val context: Context) {
     val root = File(context.filesDir, "models")
     private val backup = File(context.filesDir, "previous")
     private val hashes = context.assets.open("checksums").bufferedReader().useLines { lines ->
-        lines.map { it.split(' ') }.groupBy({it[0]}, {it[1]})
+        lines.map { listOf(it.substringBeforeLast(' '),it.substringAfterLast(' ')) }.groupBy({it[0]}, {it[1]})
     }
     init { if (!root.exists()) backup.renameTo(root) }
     fun verify(folder: File = root): String {
@@ -38,11 +38,11 @@ class Models(private val context: Context) {
         }
         return profile
     }
-    fun delete() { backup.deleteRecursively(); root.deleteRecursively() }
+    fun delete() { Piper.unload(); backup.deleteRecursively(); root.deleteRecursively() }
     fun install(uri: Uri, progress: (Int) -> Unit): String {
         val stage = File(context.filesDir,"staging")
         stage.deleteRecursively()
-        require(context.filesDir.usableSpace > 260_000_000)
+        require(context.filesDir.usableSpace > 320_000_000)
         try {
             ZipInputStream(requireNotNull(context.contentResolver.openInputStream(uri))).use { zip ->
                 val seen = mutableSetOf<String>()
@@ -58,7 +58,7 @@ class Models(private val context: Context) {
                             val n = zip.read(buffer)
                             if (n < 0) break
                             bytes += n
-                            require(bytes <= 250_000_000)
+                            require(bytes <= 300_000_000)
                             out.write(buffer,0,n)
                         }
                     }
@@ -66,6 +66,7 @@ class Models(private val context: Context) {
                 }
             }
             val profile = verify(stage)
+            Piper.unload()
             backup.deleteRecursively()
             if (root.exists()) check(root.renameTo(backup))
             if (!stage.renameTo(root)) {

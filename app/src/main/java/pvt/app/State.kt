@@ -41,6 +41,7 @@ object Session {
     var queue by mutableIntStateOf(0)
     var asr by mutableLongStateOf(-1)
     var mt by mutableLongStateOf(-1)
+    var generation by mutableLongStateOf(-1)
     var voice by mutableLongStateOf(-1)
     var total by mutableLongStateOf(-1)
     var effects by mutableStateOf("Not started")
@@ -83,6 +84,7 @@ object Session {
             Queued $queue
             Recognition ${ms(asr)}
             Translation ${ms(mt)}
+            Neural synthesis ${ms(generation)}
             TTS request to start ${ms(voice)}
             Segment end to output ${ms(total)}
         """.trimIndent()

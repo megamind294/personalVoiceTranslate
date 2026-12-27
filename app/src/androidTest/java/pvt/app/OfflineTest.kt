@@ -15,6 +15,7 @@ class OfflineTest {
         assertTrue("Stage PVT-tiny.zip with scripts/device.sh",input.isFile)
         models.install(Uri.fromFile(input)){}
         assertTrue(runCatching{models.install(Uri.fromFile(File(root,"en.pcm"))) {}}.isFailure)
+        Piper.root=models.root
         repeat(2) {
             Native.run(0,models.root.path)
             try {
@@ -26,6 +27,9 @@ class OfflineTest {
                     val out=Native.run(2,code+result.last()).lowercase()
                     assertTrue(if(code=="pl") "station" in out else "stacja" in out)
                     assertFalse("▁" in out)
+                    val audio=Piper.render(if(code=="pl") "en" else "pl",out.substringAfter("\n"))
+                    assertTrue(audio.samples.size>audio.sampleRate/2)
+                    assertTrue(audio.samples.any{ kotlin.math.abs(it)>.02f })
                 }
                 assertEquals("", Native.run(1,"auto",ShortArray(32000)))
             } finally { Native.run(3) }

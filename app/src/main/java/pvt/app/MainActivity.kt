@@ -104,8 +104,8 @@ class MainActivity: ComponentActivity() {
                         verticalArrangement=Arrangement.spacedBy(12.dp)) {
                         if(S.profile=="Missing" || page==1) {
                             Text("Voice models   ·   ${S.profile}",fontWeight=FontWeight.Bold)
-                            Text("Import PVT-tiny.zip or PVT-base.zip. Allow 260 MB of free space.")
-                            Button({install.launch(arrayOf("*/*"))},enabled=!S.running && !busy){ Text("Import model bundle") }
+                            Text("Import PVT-tiny.zip or PVT-base.zip. Allow 320 MB of free space.")
+                            Button({install.launch(arrayOf("*/*"))},enabled=!S.running && !busy && !S.speaking){ Text("Import model bundle") }
                         }
                         when(page) {
                             0 -> {
@@ -160,7 +160,7 @@ class MainActivity: ComponentActivity() {
                                 Adjust("Voice speed",S.speed,.6f..1.4f){S.speed=it}
                                 Adjust("Pitch",S.pitch,.7f..1.3f){S.pitch=it}
                                 for(code in listOf("pl","en")) {
-                                    val options=Speech.voices.filter{it.locale.language==code}.map{it.name}
+                                    val options=listOf("Piper") + Speech.voices.filter{it.locale.language==code}.map{it.name}
                                     Choice("$code voice",Speech.selected[code]?:options.firstOrNull()?:"Install offline voice",options){Speech.selected[code]=it}
                                 }
                                 Toggle("Use one recognition thread",S.eco){S.eco=it}
@@ -169,7 +169,7 @@ class MainActivity: ComponentActivity() {
                                 TextButton({requestedOrientation=if(requestedOrientation==ActivityInfo.SCREEN_ORIENTATION_LOCKED)
                                     ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED else ActivityInfo.SCREEN_ORIENTATION_LOCKED}) {Text("Toggle rotation lock")}
                                 TextButton({runCatching{startLockTask()}.onFailure{S.warning="Enable Android screen pinning first."}}){Text("Pin app")}
-                                TextButton({Models(applicationContext).delete();S.profile="Missing"},enabled=!S.running && !busy){Text("Delete models")}
+                                TextButton({Models(applicationContext).delete();S.profile="Missing"},enabled=!S.running && !busy && !S.speaking){Text("Delete models")}
                             }
                             2 -> {
                                 var query by remember { mutableStateOf("") }

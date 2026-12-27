@@ -2,3 +2,5 @@
 422f1ae452ade6f30a004d7e5c6a43195e4433bc370bf23fac9cc591f01a8898 base.bin https://huggingface.co/ggerganov/whisper.cpp/resolve/5359861c739e955e79d9a303bcbc70fb988958b1/ggml-base-q5_1.bin
 85d865369326b6d8220876fbd7bc552fa5ec8b99e81161fab4a26f78187cedbc en_pl.zip https://argos-net.com/v1/translate-en_pl-1_9.argosmodel
 07eda9edbd6ae5121df7c1d7bd847030423269b8c5056f1c222495c4a81e1721 pl_en.zip https://argos-net.com/v1/translate-pl_en-1_9.argosmodel
+24dc3bd77dd48c291e52c297878d3437c9492f245d823d7f6a06c4bbb67f4b6b en_US-ljspeech.tar.bz2 https://github.com/k2-fsa/sherpa-onnx/releases/download/tts-models/vits-piper-en_US-ljspeech-medium-int8.tar.bz2
+0ec47b7d591e48913da887ea7e81287f4ef621d9c5aa1848700d2d736ed3f99c pl_PL-darkman.tar.bz2 https://github.com/k2-fsa/sherpa-onnx/releases/download/tts-models/vits-piper-pl_PL-darkman-medium-int8.tar.bz2

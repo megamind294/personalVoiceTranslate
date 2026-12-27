@@ -4,6 +4,7 @@ from pathlib import Path
 import subprocess
 import sys
 import zipfile
+import tarfile
 
 profile = sys.argv[1] if len(sys.argv)>1 else 'tiny'
 assert profile in ('tiny','base')
@@ -21,6 +22,22 @@ with zipfile.ZipFile('PVT-'+profile+'.zip','w',zipfile.ZIP_DEFLATED) as bundle:
             raise ValueError(f'Bad checksum. Remove {path} before retrying.')
         if name.endswith('.bin'):
             bundle.write(path,'speech.bin')
+        elif name.endswith('.bz2'):
+            code=name[:2]
+            with tarfile.open(path) as package:
+                for entry in package:
+                    if not entry.isfile():
+                        continue
+                    relative=entry.name.split('/',1)[1]
+                    if relative.endswith('.onnx'):
+                        output=code+'/voice.onnx'
+                    elif relative=='tokens.txt':
+                        output=code+'/tokens.txt'
+                    elif relative.startswith('espeak-ng-data/') and code=='en':
+                        output=relative
+                    else:
+                        continue
+                    bundle.writestr(output,package.extractfile(entry).read())
         else:
             with zipfile.ZipFile(path) as package:
                 for item in package.namelist():
