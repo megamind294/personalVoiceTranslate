@@ -1,0 +1,10 @@
+[submodule "native/whisper"]
+	path = native/whisper
+	url = https://github.com/ggml-org/whisper.cpp
+	branch = master
+[submodule "native/ct"]
+	path = native/ct
+	url = https://github.com/OpenNMT/CTranslate2.git
+[submodule "native/sp"]
+	path = native/sp
+	url = https://github.com/google/sentencepiece
