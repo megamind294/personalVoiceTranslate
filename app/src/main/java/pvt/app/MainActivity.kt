@@ -34,6 +34,7 @@ import pvt.app.Session as S
 class MainActivity: ComponentActivity() {
     override fun onCreate(savedInstanceState:Bundle?) {
         super.onCreate(savedInstanceState)
+        Piper.audioManager=applicationContext.getSystemService(android.media.AudioManager::class.java)
         Speech.init(this)
         if(!S.running) S.load(this)
         val controller=WindowCompat.getInsetsController(window,window.decorView)
@@ -151,11 +152,20 @@ class MainActivity: ComponentActivity() {
                                     if(S.speaking) TextButton({Speech.stop()}){Text("Skip voice")}
                                 }
                                 Adjust("Volume",S.volume,0f..1f){S.volume=it}
+                                if(S.recent.size>1) {
+                                    Text("Earlier this session",fontWeight=FontWeight.Bold)
+                                    for(t in S.recent.drop(1)){
+                                        Text(t.source)
+                                        Text(t.target,color=MaterialTheme.colorScheme.primary)
+                                        HorizontalDivider()
+                                    }
+                                }
                             }
                             1 -> {
                                 Choice("Mode",S.mode,listOf("Auto","Tabletop","Long","Listen","Manual","Silent","Headphones"),!S.running){S.mode=it}
-                                Choice("Spoken language",S.language,listOf("auto","pl","en")){S.language=it}
-                                Text("For Listen, select the source language. Headphones use the system media route.")
+                                if(S.mode=="Listen") Choice("Translate into",S.target,listOf("en","pl")){S.target=it}
+                                else Choice("Spoken language",S.language,listOf("auto","pl","en")){S.language=it}
+                                Text("Headphones mode requests a connected headset for Piper. Android voices follow system routing.")
                                 Adjust("Pause · "+if(S.pause==0f)"adaptive" else "%.1f s".format(S.pause),S.pause,0f..5f){S.pause=if(it<.3f)0f else it.coerceAtLeast(.5f)}
                                 Adjust("Voice speed",S.speed,.6f..1.4f){S.speed=it}
                                 Adjust("Pitch",S.pitch,.7f..1.3f){S.pitch=it}
@@ -176,7 +186,7 @@ class MainActivity: ComponentActivity() {
                                 OutlinedTextField(query,{query=it},label={Text("Search history")})
                                 Row {
                                     TextButton({export=JSONArray(S.history.map{it.json()}).toString(2);saveFile.launch("conversation.txt")}){Text("Export")}
-                                    TextButton({S.history=emptyList();S.persist(applicationContext)}){Text("Delete all")}
+                                    TextButton({S.history=emptyList();S.recent=emptyList();S.latest=null;S.persist(applicationContext)}){Text("Delete all")}
                                 }
                                 for(t in S.history.filter{it.source.contains(query,true)||it.target.contains(query,true)}) {
                                     Text("${DateFormat.getDateTimeInstance().format(Date(t.time))} · ${t.lang.uppercase()}")

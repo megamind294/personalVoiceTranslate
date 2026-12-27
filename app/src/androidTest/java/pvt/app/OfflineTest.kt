@@ -22,12 +22,17 @@ class OfflineTest {
                 for(code in listOf("en","pl")){
                     val bytes=File(root,"$code.pcm").readBytes()
                     val pcm=ShortArray(bytes.size/2){ ((bytes[2*it].toInt() and 255) or (bytes[2*it+1].toInt() shl 8)).toShort() }
+                    val start=System.nanoTime()
                     val result=Native.run(1,"auto",pcm).split('\n',limit=4)
                     assertEquals(code,result.first())
+                    val recognized=System.nanoTime()
                     val out=Native.run(2,code+result.last()).lowercase()
                     assertTrue(if(code=="pl") "station" in out else "stacja" in out)
                     assertFalse("▁" in out)
+                    val translated=System.nanoTime()
                     val audio=Piper.render(if(code=="pl") "en" else "pl",out.substringAfter("\n"))
+                    val generated=System.nanoTime()
+                    android.util.Log.i("PvtTiming","$code ASR ${(recognized-start)/1000000} MT ${(translated-recognized)/1000000} TTS ${(generated-translated)/1000000} ms")
                     assertTrue(audio.samples.size>audio.sampleRate/2)
                     assertTrue(audio.samples.any{ kotlin.math.abs(it)>.02f })
                 }

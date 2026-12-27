@@ -25,11 +25,10 @@ object Speech {
         }
     }
     fun stop() { Piper.stop(); tts?.stop() }
-    suspend fun play(t: Turn, ended: Long? = null) = lock.withLock {
+    suspend fun play(t: Turn, ended: Long? = null, ready:suspend ()->Boolean = {true}) = lock.withLock {
         if ((selected[t.to]?:"Piper")=="Piper") {
-            Session.speaking=true
             try {
-                Piper.play(t,ended)
+                Piper.play(t,ended,ready)
             } catch (_:Exception) {
                 Session.warning="Piper playback failed. Check the bundle or select an offline Android voice."
             } finally {
@@ -37,6 +36,7 @@ object Speech {
             }
             return@withLock
         }
+        if (!ready()) return@withLock
         val engine=tts
         val voice=voices.firstOrNull { it.locale.language==t.to && it.name==selected[t.to] }
 

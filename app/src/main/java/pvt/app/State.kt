@@ -24,6 +24,8 @@ object Session {
     var speaking by mutableStateOf(false)
     var capturing by mutableStateOf(false)
     var mode by mutableStateOf("Auto")
+    var target by mutableStateOf("en")
+    var recent by mutableStateOf(listOf<Turn>())
     var language by mutableStateOf("auto")
     var pause by mutableFloatStateOf(0f)
     var speed by mutableFloatStateOf(1f)

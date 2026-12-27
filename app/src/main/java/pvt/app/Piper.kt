@@ -7,6 +7,7 @@ import java.io.File
 
 // Retain only the most recently used voice. All synthesis runs under Speech's mutex.
 object Piper {
+    var audioManager:AudioManager?=null
     lateinit var root: File
     private var loaded=""
     private var model:OfflineTts?=null
@@ -31,12 +32,13 @@ object Piper {
         return requireNotNull(model).generate(text,0,Session.speed)
     }
 
-    suspend fun play(t:Turn,ended:Long?)=withContext(Dispatchers.IO) {
+    suspend fun play(t:Turn,ended:Long?,ready:suspend ()->Boolean)=withContext(Dispatchers.IO) {
         canceled=false
         val start=System.nanoTime()
         val audio=render(t.to,t.target)
         Session.generation=(System.nanoTime()-start)/1000000
-        if(canceled) return@withContext
+        if(canceled || !ready()) return@withContext
+        Session.speaking=true
         check(audio.samples.isNotEmpty())
         val rate=audio.sampleRate
         val track=AudioTrack.Builder().setAudioAttributes(AudioAttributes.Builder()
@@ -46,6 +48,14 @@ object Piper {
             .setBufferSizeInBytes(maxOf(rate,AudioTrack.getMinBufferSize(rate,AudioFormat.CHANNEL_OUT_MONO,AudioFormat.ENCODING_PCM_FLOAT)))
             .build()
         try {
+            if(Session.mode=="Headphones") {
+                val manager=audioManager ?: error("No audio manager")
+                val device=manager.getDevices(AudioManager.GET_DEVICES_OUTPUTS).firstOrNull {
+                    it.type in listOf(AudioDeviceInfo.TYPE_BLUETOOTH_A2DP,AudioDeviceInfo.TYPE_WIRED_HEADSET,
+                        AudioDeviceInfo.TYPE_WIRED_HEADPHONES,AudioDeviceInfo.TYPE_USB_HEADSET,26)
+                } ?: error("Connect headphones")
+                check(track.setPreferredDevice(device))
+            }
             track.setVolume(Session.volume)
             if(Session.pitch!=1f) runCatching { track.playbackParams=PlaybackParams().setSpeed(1f).setPitch(Session.pitch) }
             track.play()

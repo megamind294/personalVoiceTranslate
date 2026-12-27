@@ -5,7 +5,7 @@ import android.app.*
 import android.content.Intent
 import android.media.*
 import android.media.audiofx.*
-import android.os.Process
+import java.util.concurrent.atomic.AtomicInteger
 import kotlinx.coroutines.*
 import kotlinx.coroutines.channels.Channel
 import java.util.concurrent.atomic.AtomicBoolean
@@ -14,6 +14,8 @@ import pvt.app.Session as S
 class Interpreter : Service() {
     private val scope = CoroutineScope(SupervisorJob()+Dispatchers.IO)
     private var job: Job? = null
+    private val backlog = AtomicInteger()
+    private val playback = Channel<Pair<Turn,Long>>(64)
     private val inSpeech = AtomicBoolean()
     private val stopping = AtomicBoolean()
     private val focus = AudioFocusRequest.Builder(AudioManager.AUDIOFOCUS_GAIN)
@@ -40,6 +42,7 @@ class Interpreter : Service() {
             .setContentIntent(PendingIntent.getActivity(this,0,Intent(this,MainActivity::class.java),PendingIntent.FLAG_IMMUTABLE))
             .setOngoing(true).addAction(Notification.Action.Builder(null,"Stop",stop).build()).build())
         val manager=getSystemService(AudioManager::class.java)
+        S.recent=emptyList()
         S.running=true
         S.paused=false
         S.warning=""
@@ -55,7 +58,16 @@ class Interpreter : Service() {
                 val queue=Channel<Clip>(32)
                 coroutineScope {
                     launch { capture(queue) }
-                    interpret(queue,models)
+                    launch {
+                        for ((turn,end) in playback) {
+                            if (stopping.get()) continue
+                            Speech.play(turn,end) {
+                                while (!stopping.get() && (inSpeech.get() || S.interrupted || S.paused)) delay(40)
+                                !stopping.get()
+                            }
+                        }
+                    }
+                    try { interpret(queue,models) } finally { playback.close() }
                 }
                 S.state="Ready"
             } catch (_: Exception) {
@@ -64,6 +76,7 @@ class Interpreter : Service() {
             } finally {
                 runCatching { Native.run(3) }
                 manager.abandonAudioFocusRequest(focus)
+                Piper.unload()
                 S.queue=0
                 S.capturing=false
                 S.partial=""
@@ -80,9 +93,9 @@ class Interpreter : Service() {
     @SuppressLint("MissingPermission")
     private suspend fun capture(queue: Channel<Clip>) {
         val segmenter=Segmenter({ if(S.mode=="Long" && S.pause==0f) 3f else S.pause }) {
-            S.queue++
+            S.queue=backlog.incrementAndGet()
             check(queue.trySend(it).isSuccess)
-            if(S.queue>=31) {
+            if(backlog.get()>=31) {
                 stopping.set(true)
                 S.warning="Queue full. Capture stopped. Wait for queued text before restarting."
             }
@@ -159,18 +172,16 @@ class Interpreter : Service() {
             S.mt=(System.nanoTime()-start)/1000000
             val turn=Turn(lang,text,output[1].trim(),uncertain || output[0].toFloat() < -1f)
             S.latest=turn
+            S.recent=(listOf(turn)+S.recent).take(100)
             S.partial=""
             if(S.save) withContext(Dispatchers.Main) {
                 S.history=(listOf(turn)+S.history).take(500)
                 S.persist(applicationContext)
             }
             S.total=(System.nanoTime()-ended)/1000000
-            if(S.mode!="Silent" && !stopping.get()) {
-                S.state="Waiting for pause"
-                while((inSpeech.get() || S.interrupted || S.paused) && S.queue==0 && !stopping.get()) delay(60)
-                if(!stopping.get() && !inSpeech.get() && !S.interrupted && !S.paused && S.queue==0)
-                    Speech.play(turn,ended)
-                else S.warning="Speech continued. Translation shown as text. Use Replay when quiet."
+            if(S.mode!="Silent" && !stopping.get() && !playback.trySend(turn to ended).isSuccess) {
+                S.warning="Voice queue full. Capture stopped. Check the session text."
+                stopping.set(true)
             }
             S.state="Listening"
         }
@@ -184,10 +195,13 @@ class Interpreter : Service() {
                 pending=""
                 continue
             }
-            S.queue--
+            S.queue=backlog.decrementAndGet()
             S.state="Recognizing"
             val start=System.nanoTime()
-            val result=infer(1,if(S.language=="auto") hint else S.language,next.pcm)
+            val source=if(S.mode=="Listen") {
+                if(S.target=="en") "pl" else "en"
+            } else if(S.language=="auto") hint else S.language
+            val result=infer(1,source,next.pcm)
             S.asr=(System.nanoTime()-start)/1000000
             if(result.isBlank()) {
                 S.warning="Unclear speech. Please repeat."
