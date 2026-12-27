@@ -43,6 +43,8 @@ class Interpreter : Service() {
             .setOngoing(true).addAction(Notification.Action.Builder(null,"Stop",stop).build()).build())
         val manager=getSystemService(AudioManager::class.java)
         S.recent=emptyList()
+        S.latest=null
+        S.summaries=emptyList()
         S.running=true
         S.paused=false
         S.warning=""
@@ -54,8 +56,8 @@ class Interpreter : Service() {
                 S.profile=models.verify()
                 S.state="Loading"
                 Native.run(0,models.root.path)
-                S.state="Listening"
-                val queue=Channel<Clip>(32)
+                S.state="Opening mic"
+                val queue=Channel<Clip>(40) // reserved space for frames in flight during shutdown
                 coroutineScope {
                     launch { capture(queue) }
                     launch {
@@ -120,21 +122,43 @@ class Interpreter : Service() {
                     S.effects="AEC ${attach{AcousticEchoCanceler.create(id)}} · NS ${attach{NoiseSuppressor.create(id)}} · AGC ${attach{AutomaticGainControl.create(id)}}"
                     record.startRecording()
                     check(record.recordingState==AudioRecord.RECORDSTATE_RECORDING)
-                    val frame=ShortArray(320)
-                    var tick=0
-                    var offset=0
-                    while(currentCoroutineContext().isActive && !stopping.get() && !blocked()) {
-                        val n=record.read(frame,offset,320-offset)
-                        check(n>0)
-                        offset+=n
-                        if(offset<320) continue
-                        offset=0
-                        retries=0
-                        S.capturing=true
-                        if(S.speaking) continue
-                        val level=segmenter.frame(frame)
-                        inSpeech.set(segmenter.active)
-                        if(++tick%3==0) S.levels=S.levels.drop(1)+level
+                    coroutineScope {
+                        val frames=Channel<ShortArray>(100)
+                        val pool=java.util.concurrent.ConcurrentLinkedQueue<ShortArray>()
+                        repeat(102) { pool.add(ShortArray(320)) }
+                        launch {
+                            Detector(assets).use { detector ->
+                                var tick=0
+                                for(chunk in frames) {
+                                    val level=segmenter.frame(chunk,detector.speech(chunk))
+                                    inSpeech.set(segmenter.active)
+                                    if(++tick%3==0) S.levels=S.levels.drop(1)+level
+                                    pool.offer(chunk)
+                                }
+                            }
+                        }
+                        var frame=pool.remove()
+                        try {
+                            var offset=0
+                            while(currentCoroutineContext().isActive && !stopping.get() && !blocked()) {
+                                val n=record.read(frame,offset,320-offset)
+                                check(n>0)
+                                offset+=n
+                                if(offset<320) continue
+                                offset=0
+                                retries=0
+                                if (!S.capturing && S.state=="Opening mic") S.state="Listening"
+                                S.capturing=true
+                                if(S.speaking) continue
+                                if(!frames.trySend(frame).isSuccess) {
+                                    stopping.set(true)
+                                    S.warning="Speech detector overloaded. Microphone stopped to preserve queued audio."
+                                    frames.send(frame)
+                                    break
+                                }
+                                frame=pool.remove()
+                            }
+                        } finally { frames.close() }
                     }
                 } catch (_: IllegalStateException) {
                     S.warning="Recording interrupted. Some audio may be missing."
@@ -179,6 +203,8 @@ class Interpreter : Service() {
                 S.persist(applicationContext)
             }
             S.total=(System.nanoTime()-ended)/1000000
+            S.summaries=(S.summaries+listOf("${S.asr},${S.mt},${S.total},${S.queue},${android.os.Debug.getPss()/1024}")).takeLast(500)
+            if(stopping.get() && S.mode!="Silent") S.warning="Stopped. Remaining translations are available as text."
             if(S.mode!="Silent" && !stopping.get() && !playback.trySend(turn to ended).isSuccess) {
                 S.warning="Voice queue full. Capture stopped. Check the session text."
                 stopping.set(true)

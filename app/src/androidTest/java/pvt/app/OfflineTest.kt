@@ -22,8 +22,17 @@ class OfflineTest {
                 for(code in listOf("en","pl")){
                     val bytes=File(root,"$code.pcm").readBytes()
                     val pcm=ShortArray(bytes.size/2){ ((bytes[2*it].toInt() and 255) or (bytes[2*it+1].toInt() shl 8)).toShort() }
+                    val clips=mutableListOf<Clip>()
+                    val segmenter=Segmenter({0f}){clips.add(it)}
+                    Detector(context.assets).use { detector ->
+                        for(i in 0 until pcm.size+64000 step 320) {
+                            val frame=ShortArray(320){pcm.getOrElse(i+it){0}}
+                            segmenter.frame(frame,detector.speech(frame))
+                        }
+                    }
+                    assertEquals(1,clips.size)
                     val start=System.nanoTime()
-                    val result=Native.run(1,"auto",pcm).split('\n',limit=4)
+                    val result=Native.run(1,"auto",clips.single().pcm).split('\n',limit=4)
                     assertEquals(code,result.first())
                     val recognized=System.nanoTime()
                     val out=Native.run(2,code+result.last()).lowercase()

@@ -47,6 +47,7 @@ object Session {
     var voice by mutableLongStateOf(-1)
     var total by mutableLongStateOf(-1)
     var effects by mutableStateOf("Not started")
+    var summaries by mutableStateOf(listOf<String>())
     var history by mutableStateOf(listOf<Turn>())
     fun load(c: Context) {
         val prefs = c.getSharedPreferences("private",0)

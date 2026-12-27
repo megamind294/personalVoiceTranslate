@@ -39,4 +39,17 @@ class SegmenterTest {
         feed(10,true);feed(249,false);assertTrue(clips.isEmpty())
         feed(1,false);assertEquals(1,clips.size)
     }
+
+    @Test fun twoHoursOfFrameAccounting(){
+        var count=0
+        val continuous=Segmenter({.5f}){clip->
+            assertEquals(320*50,clip.pcm.count{it!=0.toShort()})
+            count++
+        }
+        repeat(3600){
+            repeat(50){continuous.frame(voiced,true)}
+            repeat(50){continuous.frame(quiet,false)}
+        }
+        assertEquals(3600,count)
+    }
 }

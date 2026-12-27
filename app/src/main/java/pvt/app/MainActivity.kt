@@ -143,6 +143,15 @@ class MainActivity: ComponentActivity() {
                                             arrayOf(Manifest.permission.RECORD_AUDIO,Manifest.permission.POST_NOTIFICATIONS)
                                             else arrayOf(Manifest.permission.RECORD_AUDIO))
                                     },enabled=!busy && S.profile!="Missing" && !S.speaking,modifier=Modifier.height(66.dp)){
+                                        if(!S.running) {
+                                            val color=MaterialTheme.colorScheme.onPrimary
+                                            Canvas(Modifier.size(24.dp)) {
+                                                drawLine(color,Offset(center.x,size.height*.17f),Offset(center.x,size.height*.51f),7.dp.toPx(),StrokeCap.Round)
+                                                drawArc(color,0f,180f,false,Offset(size.width*.18f,size.height*.15f),androidx.compose.ui.geometry.Size(size.width*.64f,size.height*.64f),style=androidx.compose.ui.graphics.drawscope.Stroke(2.dp.toPx()))
+                                                drawLine(color,Offset(center.x,size.height*.79f),Offset(center.x,size.height*.98f),2.dp.toPx())
+                                            }
+                                            Spacer(Modifier.width(10.dp))
+                                        }
                                         Text(if(!S.running)"Start microphone" else if(S.paused)"Resume" else "Pause",fontSize=18.sp)
                                     }
                                     if(S.running) TextButton({startService(Intent(this@MainActivity,Interpreter::class.java).setAction("stop"))}){Text("Stop")}
@@ -203,7 +212,7 @@ class MainActivity: ComponentActivity() {
                                 var report by remember { mutableStateOf("") }
                                 LaunchedEffect(Unit) { while(true) {report=S.diagnostics(applicationContext);delay(1500)} }
                                 Text(report,lineHeight=26.sp)
-                                Button({export=report; saveFile.launch("diagnostics.txt")}){Text("Export diagnostics")}
+                                Button({export=report+"\n\nasr_ms,mt_ms,segment_to_text_ms,queue,pss_mib\n"+S.summaries.joinToString("\n"); saveFile.launch("diagnostics.txt")}){Text("Export diagnostics")}
                             }
                         }
                     }

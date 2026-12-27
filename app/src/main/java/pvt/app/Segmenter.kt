@@ -16,12 +16,12 @@ class Segmenter(private val pause: () -> Float, private val emit: (Clip) -> Unit
     private var typical = 15f
     val active get() = size > 0
 
-    fun frame(data: ShortArray): Float {
+    fun frame(data: ShortArray, detected: Boolean? = null): Float {
         require(data.size == 320)
         var energy = 0.0
         for (x in data) energy += x.toDouble() * x
         val rms = sqrt(energy / data.size)
-        val speech = rms > maxOf(125.0, floor * 2.7)
+        val speech = detected ?: (rms > maxOf(125.0, floor * 2.7))
         if (!active && !speech) {
             floor += .025 * (rms - floor)
             data.copyInto(lead, cursor)
